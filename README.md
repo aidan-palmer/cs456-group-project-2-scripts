@@ -155,7 +155,7 @@ pytest -v scripts/test_security_requirements.py
 
 | Script | Captured Evidence | Report Section / Test Case | CWE | Expected Outcome vs. Target |
 | :--- | :--- | :--- | :--- | :--- |
-| `scripts/test_security_requirements.py` | — | Requirements Compliance Matrix (Reqs 1–4) | — | **PASS** (4/4 defensive checks pass) |
+| `scripts/test_security_requirements.py` | `evidence/test_security_requirements.txt` | Requirements Compliance Matrix (Reqs 1–4) | — | **PASS** (4/4 defensive checks pass) |
 | `scripts/test_tc_all_full_audit.py` | `evidence/test_tc_all_full_audit.txt` | Combined Suite: Test Cases One–Ten + Login Rate Limiting | Multiple | **10 PASS / 1 FAIL** (rate limit fails as expected) |
 | `scripts/test_tc01_logout_redirect.py` | `evidence/test_tc01_logout_redirect.txt` | Test Case One: Logout invalidates session, broken `/login` redirect | CWE-1068, CWE-613 | **PASS** (defense holds; `303 -> 404` reproduced) |
 | `scripts/test_tc01_login_rate_limiting.py` | `evidence/test_tc01_login_rate_limiting.txt` | Additional Finding: Login throttling absent (15 attempts) | CWE-307 | **FAIL** (no `429` within 15 attempts) |
