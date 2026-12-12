@@ -1,0 +1,28 @@
+==============================================================================
+[Test Case Three] Error handling depends on when failure occurs
+CWE: CWE-755, CWE-392 | Target: http://127.0.0.1:49278 (fault-injection fixture: http://127.0.0.1:49278)
+==============================================================================
+           -> Resolved Team ZAP repo: /Users/littlecomputerguy/repos/MGP2
+  [Step 1] Run malformed-login and missing-route checks
+           -> POST /login (invalid JSON): HTTP 400 -> {"error": "invalid request body"}
+           -> POST /login (missing password): HTTP 401 -> {"error": "invalid username or password"}
+           -> GET /this_route_does_not_exist: HTTP 404 -> {"error": "not found"}
+           -> GET /../secret_file (normalized /secret_file): HTTP 404 -> {"error": "not found"}
+  [Step 2a] Fault injection: simulate internal authentication error after HTTP parsing
+           -> POST /login (injected auth error): HTTP 500 -> {"error": "a general error occurred"}
+           -> Server log entries captured: 1
+           -> Sample auth error log: ERROR mgp2.app: unhandled error processing request
+           -> Subsequent normal POST /login recovery: HTTP 200 OK
+  [Step 2b] Fault injection: simulate internal request-handler error after HTTP parsing
+           -> GET /records (injected handler error): HTTP 500 -> {"error": "a general error occurred"}
+           -> Server log entries captured: 1
+           -> Sample handler error log: ERROR mgp2.app: unhandled error processing request
+           -> Subsequent normal GET /session recovery: HTTP 200 -> {"authenticated": true, "user_id": "user1", "role": "user"}
+  [Step 3] Fault injection: simulate internal exception BEFORE HTTP request parsing finishes
+           -> Raw bytes returned to client: 0 bytes (b'')
+           -> Server log entries captured: 2
+           -> Pre-parse log #1: ERROR mgp2.app: unhandled error in request loop
+           -> Pre-parse log #2: ERROR mgp2.app: failed to send error response
+           -> Subsequent normal GET /session recovery: HTTP 200 -> {"authenticated": true, "user_id": "user1", "role": "user"}
+  [CONFIRMED] Post-parse internal errors returned generic 500 and logged details, whereas a pre-parse exception failed while writing its fallback 500 and returned 0 bytes to the client.
+==============================================================================

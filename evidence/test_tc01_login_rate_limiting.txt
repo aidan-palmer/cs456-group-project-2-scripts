@@ -1,0 +1,30 @@
+==============================================================================
+[Additional Finding] Login throttling was absent in the tested sequence
+CWE: CWE-307 (Improper Restriction of Excessive Authentication Attempts) | Target: http://127.0.0.1:49169
+==============================================================================
+           -> Execution mode: in-process ephemeral server
+           -> Target account: user1
+           -> Threshold criterion: Expect HTTP 429 within 15 invalid attempts
+  [Step 1] Send up to 15 consecutive invalid POST /login requests for user1
+           -> Attempt 01/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 02/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 03/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 04/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 05/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 06/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 07/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 08/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 09/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 10/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 11/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 12/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 13/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 14/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 15/15: HTTP 401 -> {"error": "invalid username or password"}
+  [Step 2] Evaluate whether rate limiting (HTTP 429) triggered within the sequence
+           -> Total attempts sent: 15
+           -> Observed status counts: {401: 15}
+           -> HTTP 429 observed: False
+  [FAILED AS EXPECTED / GAP] All 15 invalid logins returned [401] with no HTTP 429 throttling or lockout (failing assertion as documented in Additional Finding).
+==============================================================================
+AssertionError: Expected HTTP 429 (Too Many Requests) within 15 failed login attempts, but got only: {401}

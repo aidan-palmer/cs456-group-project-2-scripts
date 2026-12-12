@@ -1,0 +1,22 @@
+==============================================================================
+[Test Case Two] Cross-user record access was denied and logged
+CWE: Defense Verified: CWE-639 / CWE-284 (IDOR / Ownership Access Control) | Target: http://127.0.0.1:49195
+==============================================================================
+           -> Execution mode: in-process ephemeral server
+  [Step 1] Authenticate user1 and user2 and record baseline contents of their own records
+           -> user1 GET /records/1: HTTP 200 -> {"record": {"id": 1, "owner": "user1", "title": "User1 special numbers list", "body": "1998, thirteen, 777"}}
+           -> user2 GET /records/3: HTTP 200 -> {"record": {"id": 3, "owner": "user2", "title": "User2 to do list", "body": "Steal the moon, dentist, tour Quebec"}}
+  [Step 2] Baseline ownership check: user1 requests user2's record (GET /records/3)
+           -> user1 GET /records/3: HTTP 403 -> {"error": "forbidden"}
+  [Step 3] Supplemental matrix: 60 cross-user reads, updates, and deletes in both directions
+           -> Total cross-user requests sent: 60
+           -> HTTP status distribution: {403: 60}
+           -> Observed HTTP denial latency (ms): min=0.515 ms | avg=0.603 ms | max=1.050 ms
+           -> Captured server log entries during 60 denials: 60
+           -> Matched ownership-violation log entries: 60
+           -> Sample log entry: WARNING mgp2.authz: ACCESS_VIOLATION type=ownership user_id=user1 role=user method=GET path=/records/3 resource=record:3 owner_id=user2
+  [Step 4] Re-read both owners' records to confirm zero tampering against baseline
+           -> user1 GET /records/1 (post-test): HTTP 200 | matches baseline=True
+           -> user2 GET /records/3 (post-test): HTTP 200 | matches baseline=True
+  [CONFIRMED] All 60 cross-user read/update/delete requests returned 403 Forbidden, generated ownership-violation logs, and left owner records unchanged.
+==============================================================================

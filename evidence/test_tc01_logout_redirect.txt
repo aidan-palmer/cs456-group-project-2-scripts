@@ -1,0 +1,18 @@
+==============================================================================
+[Test Case One] Logout invalidates the session, but browser redirect is broken
+CWE: CWE-1068 (Spec/Implementation Mismatch) | Defense Verified: CWE-613 Logout Revocation | Target: http://127.0.0.1:49188
+==============================================================================
+           -> Execution mode: in-process ephemeral server
+  [Step 1] Sign in as seeded test user (user1) and verify GET /session succeeds
+           -> Issued Set-Cookie: session_id=6cYVlb9MuZj9655S7EBMxQ; Path=/; SameSite=Lax; HttpOnly
+           -> Captured session_id: 6cYVlb9MuZj9655S7EBMxQ
+           -> GET /session (before logout): HTTP 200 -> {"authenticated": true, "user_id": "user1", "role": "user"}
+  [Step 2] Sign out via POST /logout and replay the ended session cookie as a JSON client
+           -> POST /logout: HTTP 200 -> {"ok": true}
+           -> Logout Set-Cookie: session_id=; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly
+           -> GET /session (after logout, Accept: application/json): HTTP 401 -> {"error": "unauthenticated"}
+  [Step 3] Supplemental browser check: replay ended session without Accept: application/json and follow redirect
+           -> GET /session (browser Accept: text/html): HTTP 303 | Location: '/login' | Body: ''
+           -> Follow redirect GET /login: HTTP 404 -> {"error": "not found"}
+  [CONFIRMED] Session invalidation defense held (401 on JSON replay), but browser recovery flow redirected 303 -> GET /login which returned 404 Not Found.
+==============================================================================
