@@ -1,0 +1,33 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/littlecomputerguy/repos/MGP2/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/littlecomputerguy/repos/MGP2
+collecting ... collected 4 items
+
+test_security_requirements.py::test_requirement_1_session_invalidation PASSED [ 25%]
+test_security_requirements.py::test_requirement_2_malformed_input_handling PASSED [ 50%]
+test_security_requirements.py::test_requirement_3_general_loop_protection PASSED [ 75%]
+test_security_requirements.py::test_requirement_4_access_control_idor FAILED [100%]
+
+=================================== FAILURES ===================================
+____________________ test_requirement_4_access_control_idor ____________________
+
+    def test_requirement_4_access_control_idor():
+        """
+        Requirement: 100% of unauthorized cross-user requests are blocked with HTTP 403.
+        Verification: Log in as User A and attempt to access a resource belonging to User B.
+        """
+        login_res = get_login_response("user1", "user1")
+        assert login_res.status_code == 200
+    
+        # MGP2's seeded record 3 belongs to user2.
+        response = requests.get(f"{BASE_URL}/records/3", cookies=login_res.cookies, headers=JSON_HEADERS)
+>       assert response.status_code == 403, f"Expected 403 for cross-user access, but got {response.status_code}"
+E       AssertionError: Expected 403 for cross-user access, but got 404
+E       assert 404 == 403
+E        +  where 404 = <Response [404]>.status_code
+
+test_security_requirements.py:81: AssertionError
+=========================== short test summary info ============================
+FAILED test_security_requirements.py::test_requirement_4_access_control_idor
+========================= 1 failed, 3 passed in 0.30s ==========================

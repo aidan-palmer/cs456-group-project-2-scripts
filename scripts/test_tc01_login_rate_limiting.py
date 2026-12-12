@@ -11,8 +11,8 @@ Expected outcome against Team ZAP's final commit:
 
 Run standalone or with pytest from a machine where this audit repo and Team ZAP's
 repo are cloned in the same parent directory:
-    python3 scripts/test_login_rate_limiting.py
-    pytest -v -s scripts/test_login_rate_limiting.py
+    python3 scripts/test_tc01_login_rate_limiting.py
+    pytest -v -s scripts/test_tc01_login_rate_limiting.py
 """
 
 from __future__ import annotations

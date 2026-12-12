@@ -16,12 +16,12 @@ Combines all individual test case scripts into a single runnable audit suite:
 
 Run with pytest or directly with Python from a machine where this audit repo and
 Team ZAP's MGP2 repo are cloned in the same parent directory:
-    pytest -v -s scripts/test_mgp2_tc01-tc10_full_audit.py
-    python3 scripts/test_mgp2_tc01-tc10_full_audit.py
+    pytest -v -s scripts/test_tc_all_full_audit.py
+    python3 scripts/test_tc_all_full_audit.py
 
 Optional external server targeting:
-    MGP2_HOST=127.0.0.1 MGP2_PORT=8000 pytest -v -s scripts/test_mgp2_tc01-tc10_full_audit.py
-    python3 scripts/test_mgp2_tc01-tc10_full_audit.py --host 127.0.0.1 --port 8000
+    MGP2_HOST=127.0.0.1 MGP2_PORT=8000 pytest -v -s scripts/test_tc_all_full_audit.py
+    python3 scripts/test_tc_all_full_audit.py --host 127.0.0.1 --port 8000
 """
 
 from __future__ import annotations

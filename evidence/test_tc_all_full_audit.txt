@@ -1,23 +1,116 @@
-(.venv) littlecomputerguy@LittleComputerGuy MGP2 % pytest -v -s test_mgp2_audit.py | tee evidence/pytest_audit_output.txt
-tee: evidence/pytest_audit_output.txt: No such file or directory
-============================= test session starts ==============================
-platform darwin -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/littlecomputerguy/repos/MGP2/.venv/bin/python3.14
-cachedir: .pytest_cache
-rootdir: /Users/littlecomputerguy/repos/MGP2
-collecting ... collected 7 items
+==============================================================================
+[Test Case One] Logout invalidates the session, but browser redirect is broken
+CWE: CWE-1068 (Spec/Implementation Mismatch) | Defense Verified: CWE-613 Logout Revocation | Target: http://127.0.0.1:49408
+==============================================================================
+           -> Execution mode: in-process ephemeral server
+  [Step 1] Sign in as seeded test user (user1) and verify GET /session succeeds
+           -> Issued Set-Cookie: session_id=3TsCyi7acTfDEcrfBHxUVg; Path=/; SameSite=Lax; HttpOnly
+           -> Captured session_id: 3TsCyi7acTfDEcrfBHxUVg
+           -> GET /session (before logout): HTTP 200 -> {"authenticated": true, "user_id": "user1", "role": "user"}
+  [Step 2] Sign out via POST /logout and replay the ended session cookie as a JSON client
+           -> POST /logout: HTTP 200 -> {"ok": true}
+           -> Logout Set-Cookie: session_id=; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly
+           -> GET /session (after logout, Accept: application/json): HTTP 401 -> {"error": "unauthenticated"}
+  [Step 3] Supplemental browser check: replay ended session without Accept: application/json and follow redirect
+           -> GET /session (browser Accept: text/html): HTTP 303 | Location: '/login' | Body: ''
+           -> Follow redirect GET /login: HTTP 404 -> {"error": "not found"}
+  [CONFIRMED] Session invalidation defense held (401 on JSON replay), but browser recovery flow redirected 303 -> GET /login which returned 404 Not Found.
+==============================================================================
 
-test_mgp2_audit.py::test_tc04_sessions_never_expire_and_tombstones_retained 
+==============================================================================
+[Additional Finding] Login throttling was absent in the tested sequence
+CWE: CWE-307 (Improper Restriction of Excessive Authentication Attempts) | Target: http://127.0.0.1:49415
+==============================================================================
+           -> Execution mode: in-process ephemeral server
+           -> Target account: user1
+           -> Threshold criterion: Expect HTTP 429 within 15 invalid attempts
+  [Step 1] Send up to 15 consecutive invalid POST /login requests for user1
+           -> Attempt 01/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 02/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 03/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 04/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 05/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 06/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 07/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 08/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 09/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 10/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 11/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 12/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 13/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 14/15: HTTP 401 -> {"error": "invalid username or password"}
+           -> Attempt 15/15: HTTP 401 -> {"error": "invalid username or password"}
+  [Step 2] Evaluate whether rate limiting (HTTP 429) triggered within the sequence
+           -> Total attempts sent: 15
+           -> Observed status counts: {401: 15}
+           -> HTTP 429 observed: False
+  [FAILED AS EXPECTED / GAP] All 15 invalid logins returned [401] with no HTTP 429 throttling or lockout (failing assertion as documented in Additional Finding).
+==============================================================================
+
+==============================================================================
+[Test Case Two] Cross-user record access was denied and logged
+CWE: Defense Verified: CWE-639 / CWE-284 (IDOR / Ownership Access Control) | Target: http://127.0.0.1:49431
+==============================================================================
+           -> Execution mode: in-process ephemeral server
+  [Step 1] Authenticate user1 and user2 and record baseline contents of their own records
+           -> user1 GET /records/1: HTTP 200 -> {"record": {"id": 1, "owner": "user1", "title": "User1 special numbers list", "body": "1998, thirteen, 777"}}
+           -> user2 GET /records/3: HTTP 200 -> {"record": {"id": 3, "owner": "user2", "title": "User2 to do list", "body": "Steal the moon, dentist, tour Quebec"}}
+  [Step 2] Baseline ownership check: user1 requests user2's record (GET /records/3)
+           -> user1 GET /records/3: HTTP 403 -> {"error": "forbidden"}
+  [Step 3] Supplemental matrix: 60 cross-user reads, updates, and deletes in both directions
+           -> Total cross-user requests sent: 60
+           -> HTTP status distribution: {403: 60}
+           -> Observed HTTP denial latency (ms): min=0.601 ms | avg=0.823 ms | max=1.686 ms
+           -> Captured server log entries during 60 denials: 60
+           -> Matched ownership-violation log entries: 60
+           -> Sample log entry: WARNING mgp2.authz: ACCESS_VIOLATION type=ownership user_id=user1 role=user method=GET path=/records/3 resource=record:3 owner_id=user2
+  [Step 4] Re-read both owners' records to confirm zero tampering against baseline
+           -> user1 GET /records/1 (post-test): HTTP 200 | matches baseline=True
+           -> user2 GET /records/3 (post-test): HTTP 200 | matches baseline=True
+  [CONFIRMED] All 60 cross-user read/update/delete requests returned 403 Forbidden, generated ownership-violation logs, and left owner records unchanged.
+==============================================================================
+
+==============================================================================
+[Test Case Three] Error handling depends on when failure occurs
+CWE: CWE-755, CWE-392 | Target: http://127.0.0.1:49499 (fault-injection fixture: http://127.0.0.1:49499)
+==============================================================================
+           -> Resolved Team ZAP repo: /Users/littlecomputerguy/repos/MGP2
+  [Step 1] Run malformed-login and missing-route checks
+           -> POST /login (invalid JSON): HTTP 400 -> {"error": "invalid request body"}
+           -> POST /login (missing password): HTTP 401 -> {"error": "invalid username or password"}
+           -> GET /this_route_does_not_exist: HTTP 404 -> {"error": "not found"}
+           -> GET /../secret_file (normalized /secret_file): HTTP 404 -> {"error": "not found"}
+  [Step 2a] Fault injection: simulate internal authentication error after HTTP parsing
+           -> POST /login (injected auth error): HTTP 500 -> {"error": "a general error occurred"}
+           -> Server log entries captured: 1
+           -> Sample auth error log: ERROR mgp2.app: unhandled error processing request
+           -> Subsequent normal POST /login recovery: HTTP 200 OK
+  [Step 2b] Fault injection: simulate internal request-handler error after HTTP parsing
+           -> GET /records (injected handler error): HTTP 500 -> {"error": "a general error occurred"}
+           -> Server log entries captured: 1
+           -> Sample handler error log: ERROR mgp2.app: unhandled error processing request
+           -> Subsequent normal GET /session recovery: HTTP 200 -> {"authenticated": true, "user_id": "user1", "role": "user"}
+  [Step 3] Fault injection: simulate internal exception BEFORE HTTP request parsing finishes
+           -> Raw bytes returned to client: 0 bytes (b'')
+           -> Server log entries captured: 2
+           -> Pre-parse log #1: ERROR mgp2.app: unhandled error in request loop
+           -> Pre-parse log #2: ERROR mgp2.app: failed to send error response
+           -> Subsequent normal GET /session recovery: HTTP 200 -> {"authenticated": true, "user_id": "user1", "role": "user"}
+  [CONFIRMED] Post-parse internal errors returned generic 500 and logged details, whereas a pre-parse exception failed while writing its fallback 500 and returned 0 bytes to the client.
+==============================================================================
+
 ==============================================================================
 [Test Case Four] Sessions never expire and invalidated entries remain in memory
-CWE: CWE-613 | Target: http://127.0.0.1:8000
+CWE: CWE-613 | Target: http://127.0.0.1:49510
 ==============================================================================
+           -> Resolved Team ZAP repo: /Users/littlecomputerguy/repos/MGP2
   [Step 1] POST /login as user1 and inspect Set-Cookie lifetime attributes
            -> HTTP Status: 200
-           -> Set-Cookie: session_id=0ciGT3XswdgUFuiWjncHVQ; Path=/; SameSite=Lax; HttpOnly
+           -> Set-Cookie: session_id=hGWAmRTDF0v5v9lJukgOYg; Path=/; SameSite=Lax; HttpOnly
   [Step 2] Check SESSION_TIME_EXPIRY_ENABLED and backdate a SessionStore entry by 30 days
            -> SESSION_TIME_EXPIRY_ENABLED: False
-           -> Backdated session_id: lyGSCaI1NXNgFMB-TuZkCw
-           -> Age simulated: 30 days (created_at and last_seen_at)
+           -> Backdated session_id: i3ALSzkZCLSAK5nwxvMhAw
+           -> Simulated age: 30 days (created_at and last_seen_at)
   [Step 3] Call validate() and prune_expired() on the 30-day-old session
            -> validate() returned active session: True
            -> prune_expired() count: 0
@@ -26,93 +119,113 @@ CWE: CWE-613 | Target: http://127.0.0.1:8000
            -> len(SessionStore) after invalidation: 1
   [CONFIRMED] Cookie omits Max-Age/Expires, 30-day-old sessions validate, and tombstones stay in memory.
 ==============================================================================
-PASSED
-test_mgp2_audit.py::test_tc05_login_csrf_via_text_plain_content_type 
+
 ==============================================================================
 [Test Case Five] Login accepts Content-Type: text/plain from a cross-origin request
-CWE: CWE-352 | Target: http://127.0.0.1:8000
+CWE: CWE-352 | Target: http://127.0.0.1:49512
 ==============================================================================
   [Step 1] Send cross-origin POST /login with Content-Type: text/plain (CORS simple request)
            -> Request Headers: {'Content-Type': 'text/plain', 'Origin': 'https://attacker.example'}
-  [Step 2] Inspect HTTP status, JSON body, and issued session cookie
+           -> Request Body: {"username":"user1","password":"user1"}
+  [Step 2] Inspect response status, body, and issued session cookie
            -> HTTP Status: 200
            -> Response Body: {"ok": true, "user_id": "user1", "role": "user"}
-           -> Set-Cookie: session_id=J4NJq2AFrrvC9R9igwhxkQ; Path=/; SameSite=Lax; HttpOnly
+           -> Set-Cookie: session_id=raW_1YPBMgCNpi5lTxZNSA; Path=/; SameSite=Lax; HttpOnly
   [CONFIRMED] Server accepted text/plain JSON from a foreign Origin and issued a session cookie (Login CSRF).
 ==============================================================================
-PASSED
-test_mgp2_audit.py::test_tc06_hardcoded_weak_credentials_and_no_password_policy 
+
 ==============================================================================
 [Test Case Six] Hardcoded weak credentials authenticate and no password policy is enforced
-CWE: CWE-798, CWE-521 | Target: http://127.0.0.1:8000
+CWE: CWE-798, CWE-521 | Target: http://127.0.0.1:49514
 ==============================================================================
-  [Step 1] Attempt POST /login against all three seeded accounts with username == password
+           -> Resolved Team ZAP repo: /Users/littlecomputerguy/repos/MGP2
+  [Step 1] Send POST /login for all three seeded accounts with username == password
            -> Login user1/user1: HTTP 200 -> {"ok": true, "user_id": "user1", "role": "user"}
            -> Login user2/user2: HTTP 200 -> {"ok": true, "user_id": "user2", "role": "user"}
            -> Login admin/admin: HTTP 200 -> {"ok": true, "user_id": "admin", "role": "admin"}
   [Step 2] Call resources.UserDirectory.add("a", "1", "user") and verify("a", "1")
-           -> Stored & verified weak user: user_id='a', role='user'
+           -> Stored & verified weak account: user_id='a', role='user'
   [CONFIRMED] All seeded username==password accounts authenticated, and a 1-char password was accepted.
 ==============================================================================
-PASSED
-test_mgp2_audit.py::test_tc07_cleartext_cookie_missing_secure_flag 
+
 ==============================================================================
 [Test Case Seven] Session cookies are issued over cleartext HTTP without the Secure flag
-CWE: CWE-319, CWE-614 | Target: http://127.0.0.1:8000
+CWE: CWE-319, CWE-614 | Target: http://127.0.0.1:49518
 ==============================================================================
-  [Step 1] Send POST http://127.0.0.1:8000/login as user1 over plain HTTP
-  [Step 2] Inspect Set-Cookie attributes for Secure flag
+  [Step 1] Send POST http://127.0.0.1:49518/login for user1 over plain HTTP
+  [Step 2] Inspect Set-Cookie attributes for the Secure flag
            -> HTTP Status: 200
-           -> Set-Cookie: session_id=AcIAOc03JsJ0IWetqtBSqQ; Path=/; SameSite=Lax; HttpOnly
+           -> Set-Cookie: session_id=hL6OPjmaKSXwcXa7t8FSUQ; Path=/; SameSite=Lax; HttpOnly
            -> Contains 'Secure' flag: False
   [CONFIRMED] Session cookie was transmitted over cleartext HTTP without the Secure attribute.
 ==============================================================================
-PASSED
-test_mgp2_audit.py::test_tc08_cookie_parsing_dos_and_duplicate_ambiguity 
+
 ==============================================================================
 [Test Case Eight] Malformed sibling cookies break valid sessions and duplicate session_id cookies resolve silently
-CWE: CWE-436 | Target: http://127.0.0.1:8000
+CWE: CWE-436 | Target: http://127.0.0.1:49520
 ==============================================================================
-  [Step 1] Authenticate as user1 and capture a valid session_id token
-           -> Valid session_id: L69z8_eI6WRTyQlVY1w2tw
-  [Step 2] Send GET /session with an unrelated malformed sibling cookie before the valid session_id
-           -> Cookie Header Sent: broken[cookie=1; session_id=L69z8_eI6WRTyQlVY1w2tw
+  [Step 1] Sign in as user1 to obtain a valid session_id token
+           -> Valid session_id: cvugZa_Vt-rEd3OTSmZrUw
+  [Step 2] Send GET /session with a malformed sibling cookie before the valid session_id
+           -> Cookie Header Sent: broken[cookie=1; session_id=cvugZa_Vt-rEd3OTSmZrUw
            -> Response: HTTP 401 -> {"error": "unauthenticated"}
   [Step 3] Send GET /session with duplicate session_id cookies (valid first, bogus last)
-           -> Cookie Header Sent: session_id=L69z8_eI6WRTyQlVY1w2tw; session_id=bogus_trailing_token
+           -> Cookie Header Sent: session_id=cvugZa_Vt-rEd3OTSmZrUw; session_id=bogus_trailing_token
            -> Response: HTTP 401 -> {"error": "unauthenticated"}
-  [CONFIRMED] Malformed sibling cookie caused CookieError (401 DoS), and trailing duplicate overwrote valid token.
+  [Step 4] Send GET /session with reversed duplicate session_id cookies (bogus first, valid last)
+           -> Cookie Header Sent: session_id=bogus_leading_token; session_id=cvugZa_Vt-rEd3OTSmZrUw
+           -> Response: HTTP 200 -> {"authenticated": true, "user_id": "user1", "role": "user"}
+  [CONFIRMED] Malformed sibling cookie caused CookieError (401 DoS), and duplicate session_id cookies silently resolved to the trailing value.
 ==============================================================================
-PASSED
-test_mgp2_audit.py::test_tc09_sequential_record_id_enumeration_oracle 
+
 ==============================================================================
 [Test Case Nine] Sequential record IDs and 403 versus 404 responses create an existence oracle
-CWE: CWE-639, CWE-200 | Target: http://127.0.0.1:8000
+CWE: CWE-639, CWE-200 | Target: http://127.0.0.1:49525
 ==============================================================================
-  [Step 1] Authenticate as standard user user1 (owns records 1 and 2)
-  [Step 2] Request user2's existing record via GET /records/3
+  [Step 1] Sign in as standard user user1 (owner of seeded records 1 and 2)
+           -> user1 session_id: 0vUU8Cf9o9YZGCjEYq6vtw
+  [Step 2] Request another user's existing record via GET /records/3
+ACCESS_VIOLATION type=ownership user_id=user1 role=user method=GET path=/records/3 resource=record:3 owner_id=user2
            -> GET /records/3: HTTP 403 -> {"error": "forbidden"}
-  [Step 3] Request nonexistent record via GET /records/9999
+  [Step 3] Request a non-existent record via GET /records/9999
            -> GET /records/9999: HTTP 404 -> {"error": "not found"}
   [CONFIRMED] Distinct 403 (exists, unauthorized) vs 404 (absent) responses expose valid record IDs.
 ==============================================================================
-PASSED
-test_mgp2_audit.py::test_tc10_toctou_deleted_user_creates_orphaned_record 
+
 ==============================================================================
 [Test Case Ten] Mid-request user deletion allows a stale session snapshot to create an orphaned record
-CWE: CWE-362, CWE-613 | Target: http://127.0.0.1:8000
+CWE: CWE-362, CWE-613 | Target: http://127.0.0.1:49529
 ==============================================================================
-  [Step 1] Authenticate as both user2 and admin
-           -> user2 session_id: 1ovSTYbOFJai51Xmeus96Q
-           -> Staged JSON body: {"title":"ghost","body":"orphaned"} (35 bytes)
-  [Step 2] Send POST /records headers only as user2 so authenticate() snapshots session before body read
-           -> Socket state: Headers flushed; paused 100 ms before body transmission
-  [Step 3] Delete user2 via admin session (DELETE /admin/users/user2) while socket is open
+  [Step 1] Sign in as both user2 and admin
+           -> user2 session_id: 3XhwG5vQBv8d8KpK1PPWBw
+           -> admin session_id: odmi3L0n0Ec6CHh2gwbMuw
+  [Step 2] Transmit POST /records headers only as user2 and pause before body
+           -> Socket state: Headers flushed; paused 100 ms with socket open
+  [Step 3] Send DELETE /admin/users/user2 as admin while user2's request is in flight
            -> DELETE /admin/users/user2: HTTP 200 -> {"ok": true}
-  [Step 4] Transmit remaining 35-byte JSON body over user2's stalled socket
+  [Step 4] Transmit remaining 35-byte JSON body over user2's open socket
            -> Raw HTTP Status: HTTP/1.0 201 Created
            -> Raw Response Body: {"record": {"id": 6, "owner": "user2", "title": "ghost", "body": "orphaned"}}
   [Step 5] Verify via admin GET /records that the orphaned record persists for deleted user2
+           -> GET /records (admin): HTTP 200
            -> Orphaned record(s) found: [{'id': 6, 'owner': 'user2', 'title': 'ghost', 'body': 'orphaned'}]
   [CONFIRMED] Deleted user2 bypassed revocation using a stale Session snapshot and created an orphaned record.
+==============================================================================
+
+==============================================================================
+FULL AUDIT SUMMARY (TC01 - TC10 + Login Rate Limiting)
+==============================================================================
+  [PASSED] TC01 (Logout & Redirect)
+  [FAILED] TC01 (Login Rate Limiting) -> Expected HTTP 429 (Too Many Requests) within 15 failed login attempts, but got only: {401}
+  [PASSED] TC02 (Cross-User Access)
+  [PASSED] TC03 (Error Handling)
+  [PASSED] TC04 (Session Expiration)
+  [PASSED] TC05 (Login CSRF)
+  [PASSED] TC06 (Weak Credentials)
+  [PASSED] TC07 (Cleartext Cookie)
+  [PASSED] TC08 (Cookie Ambiguity)
+  [PASSED] TC09 (Record ID Oracle)
+  [PASSED] TC10 (TOCTOU User Deletion)
+==============================================================================
+Total: 11 | Passed: 10 | Failed/Error: 1
 ==============================================================================
