@@ -17,6 +17,7 @@ cs456-group-project-2-scripts/
 ├── requirements.txt
 ├── .gitignore
 ├── evidence/
+|   ├── test_security_requirements.txt              # Captured output: Requirements Compliance
 │   ├── test_tc_all_full_audit.txt                  # Combined audit output
 │   ├── test_tc01_logout_redirect.txt               # Captured output: Test Case One
 │   ├── test_tc01_login_rate_limiting.txt           # Captured output: Additional Finding (Login Throttling)
