@@ -1,0 +1,25 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/littlecomputerguy/repos/MGP2/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/littlecomputerguy/repos/MGP2
+collecting ... collected 7 items
+
+test_mgp2_audit.py::test_tc10_toctou_deleted_user_creates_orphaned_record 
+==============================================================================
+[Test Case Ten] Mid-request user deletion allows a stale session snapshot to create an orphaned record
+CWE: CWE-362, CWE-613 | Target: http://127.0.0.1:8000
+==============================================================================
+  [Step 1] Authenticate as both user2 and admin
+           -> user2 session_id: 1ovSTYbOFJai51Xmeus96Q
+           -> Staged JSON body: {"title":"ghost","body":"orphaned"} (35 bytes)
+  [Step 2] Send POST /records headers only as user2 so authenticate() snapshots session before body read
+           -> Socket state: Headers flushed; paused 100 ms before body transmission
+  [Step 3] Delete user2 via admin session (DELETE /admin/users/user2) while socket is open
+           -> DELETE /admin/users/user2: HTTP 200 -> {"ok": true}
+  [Step 4] Transmit remaining 35-byte JSON body over user2's stalled socket
+           -> Raw HTTP Status: HTTP/1.0 201 Created
+           -> Raw Response Body: {"record": {"id": 6, "owner": "user2", "title": "ghost", "body": "orphaned"}}
+  [Step 5] Verify via admin GET /records that the orphaned record persists for deleted user2
+           -> Orphaned record(s) found: [{'id': 6, 'owner': 'user2', 'title': 'ghost', 'body': 'orphaned'}]
+  [CONFIRMED] Deleted user2 bypassed revocation using a stale Session snapshot and created an orphaned record.
+==============================================================================

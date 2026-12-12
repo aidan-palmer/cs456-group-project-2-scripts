@@ -1,0 +1,19 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/littlecomputerguy/repos/MGP2/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/littlecomputerguy/repos/MGP2
+collecting ... collected 7 items
+
+test_mgp2_audit.py::test_tc09_sequential_record_id_enumeration_oracle 
+==============================================================================
+[Test Case Nine] Sequential record IDs and 403 versus 404 responses create an existence oracle
+CWE: CWE-639, CWE-200 | Target: http://127.0.0.1:8000
+==============================================================================
+  [Step 1] Authenticate as standard user user1 (owns records 1 and 2)
+  [Step 2] Request user2's existing record via GET /records/3
+           -> GET /records/3: HTTP 403 -> {"error": "forbidden"}
+  [Step 3] Request nonexistent record via GET /records/9999
+           -> GET /records/9999: HTTP 404 -> {"error": "not found"}
+  [CONFIRMED] Distinct 403 (exists, unauthorized) vs 404 (absent) responses expose valid record IDs.
+==============================================================================
+PASSED
