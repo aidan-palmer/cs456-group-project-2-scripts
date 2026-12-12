@@ -1,0 +1,27 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/littlecomputerguy/repos/MGP2/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/littlecomputerguy/repos/MGP2
+collecting ... collected 7 items
+
+test_mgp2_audit.py::test_tc04_sessions_never_expire_and_tombstones_retained 
+==============================================================================
+[Test Case Four] Sessions never expire and invalidated entries remain in memory
+CWE: CWE-613 | Target: http://127.0.0.1:8000
+==============================================================================
+  [Step 1] POST /login as user1 and inspect Set-Cookie lifetime attributes
+           -> HTTP Status: 200
+           -> Set-Cookie: session_id=0ciGT3XswdgUFuiWjncHVQ; Path=/; SameSite=Lax; HttpOnly
+  [Step 2] Check SESSION_TIME_EXPIRY_ENABLED and backdate a SessionStore entry by 30 days
+           -> SESSION_TIME_EXPIRY_ENABLED: False
+           -> Backdated session_id: lyGSCaI1NXNgFMB-TuZkCw
+           -> Age simulated: 30 days (created_at and last_seen_at)
+  [Step 3] Call validate() and prune_expired() on the 30-day-old session
+           -> validate() returned active session: True
+           -> prune_expired() count: 0
+  [Step 4] Call invalidate() and inspect len(store) for retained tombstones
+           -> invalidate() returned: True
+           -> len(SessionStore) after invalidation: 1
+  [CONFIRMED] Cookie omits Max-Age/Expires, 30-day-old sessions validate, and tombstones stay in memory.
+==============================================================================
+PASSED

@@ -1,0 +1,22 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/littlecomputerguy/repos/MGP2/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/littlecomputerguy/repos/MGP2
+collecting ... collected 7 items
+
+test_mgp2_audit.py::test_tc08_cookie_parsing_dos_and_duplicate_ambiguity 
+==============================================================================
+[Test Case Eight] Malformed sibling cookies break valid sessions and duplicate session_id cookies resolve silently
+CWE: CWE-436 | Target: http://127.0.0.1:8000
+==============================================================================
+  [Step 1] Authenticate as user1 and capture a valid session_id token
+           -> Valid session_id: L69z8_eI6WRTyQlVY1w2tw
+  [Step 2] Send GET /session with an unrelated malformed sibling cookie before the valid session_id
+           -> Cookie Header Sent: broken[cookie=1; session_id=L69z8_eI6WRTyQlVY1w2tw
+           -> Response: HTTP 401 -> {"error": "unauthenticated"}
+  [Step 3] Send GET /session with duplicate session_id cookies (valid first, bogus last)
+           -> Cookie Header Sent: session_id=L69z8_eI6WRTyQlVY1w2tw; session_id=bogus_trailing_token
+           -> Response: HTTP 401 -> {"error": "unauthenticated"}
+  [CONFIRMED] Malformed sibling cookie caused CookieError (401 DoS), and trailing duplicate overwrote valid token.
+==============================================================================
+PASSED

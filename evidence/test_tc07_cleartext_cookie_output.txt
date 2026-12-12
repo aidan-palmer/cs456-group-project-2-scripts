@@ -1,0 +1,19 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/littlecomputerguy/repos/MGP2/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/littlecomputerguy/repos/MGP2
+collecting ... collected 7 items
+
+test_mgp2_audit.py::test_tc07_cleartext_cookie_missing_secure_flag 
+==============================================================================
+[Test Case Seven] Session cookies are issued over cleartext HTTP without the Secure flag
+CWE: CWE-319, CWE-614 | Target: http://127.0.0.1:8000
+==============================================================================
+  [Step 1] Send POST http://127.0.0.1:8000/login as user1 over plain HTTP
+  [Step 2] Inspect Set-Cookie attributes for Secure flag
+           -> HTTP Status: 200
+           -> Set-Cookie: session_id=AcIAOc03JsJ0IWetqtBSqQ; Path=/; SameSite=Lax; HttpOnly
+           -> Contains 'Secure' flag: False
+  [CONFIRMED] Session cookie was transmitted over cleartext HTTP without the Secure attribute.
+==============================================================================
+PASSED

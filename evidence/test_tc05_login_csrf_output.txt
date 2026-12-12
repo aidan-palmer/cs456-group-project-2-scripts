@@ -1,0 +1,20 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/littlecomputerguy/repos/MGP2/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/littlecomputerguy/repos/MGP2
+collecting ... collected 7 items
+
+test_mgp2_audit.py::test_tc05_login_csrf_via_text_plain_content_type 
+==============================================================================
+[Test Case Five] Login accepts Content-Type: text/plain from a cross-origin request
+CWE: CWE-352 | Target: http://127.0.0.1:8000
+==============================================================================
+  [Step 1] Send cross-origin POST /login with Content-Type: text/plain (CORS simple request)
+           -> Request Headers: {'Content-Type': 'text/plain', 'Origin': 'https://attacker.example'}
+  [Step 2] Inspect HTTP status, JSON body, and issued session cookie
+           -> HTTP Status: 200
+           -> Response Body: {"ok": true, "user_id": "user1", "role": "user"}
+           -> Set-Cookie: session_id=J4NJq2AFrrvC9R9igwhxkQ; Path=/; SameSite=Lax; HttpOnly
+  [CONFIRMED] Server accepted text/plain JSON from a foreign Origin and issued a session cookie (Login CSRF).
+==============================================================================
+PASSED
